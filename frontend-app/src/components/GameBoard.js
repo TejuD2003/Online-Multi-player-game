@@ -15,6 +15,7 @@ export default function GameBoard() {
   const [winner, setWinner] = useState(null);
   const [startTime] = useState(Date.now());
   const [playerRole, setPlayerRole] = useState(null);
+  // eslint-disable-next-line no-unused-vars
   const [roomData, setRoomData] = useState(null);
   const [gameStarted, setGameStarted] = useState(false);
   const [roomId] = useState(urlRoomId || "LOBBY_1");
@@ -47,7 +48,7 @@ export default function GameBoard() {
   useEffect(() => {
     document.body.style.overflow = 'hidden';
     
-    socket.emit("joinRoom", { roomId, username: user.username });
+    socket.emit("joinRoom", { roomId, username: user.username, userId: user._id });
 
     socket.on("playerRole", (role) => {
       setPlayerRole(role);
@@ -57,7 +58,8 @@ export default function GameBoard() {
       setRoomData(data);
     });
 
-    socket.on("gameReady", () => {
+    socket.on("gameReady", ({ players }) => {
+      setRoomData({ players });
       setGameStarted(true);
     });
 
@@ -107,14 +109,13 @@ export default function GameBoard() {
   const saveResult = async (win) => {
     const duration = Math.floor((Date.now() - startTime) / 1000);
     try {
+      const winnerPlayer = roomData?.players?.find(p => p.role === win);
       await api.post("/game/result", {
         gameType: "tictactoe",
-        players: [user.id || user._id || "anonymous"],
-        winnerId: win === "X" ? (user.id || user._id) : "opponent",
+        players: roomData?.players?.map(p => p.userId),
+        winnerId: winnerPlayer ? winnerPlayer.userId : null,
         duration: duration,
         metadata: { finalBoard: board }
-      }, {
-        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` }
       });
     } catch (err) {
       console.error("Error saving result:", err);
@@ -156,12 +157,16 @@ export default function GameBoard() {
           <div className="flex justify-between items-center mb-8 px-4">
             <div className={`flex flex-col items-center transition-all ${turn === 'X' ? 'scale-110' : 'opacity-40'}`}>
               <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center text-2xl font-black text-blue-600 border-2 border-blue-600">X</div>
-              <span className="mt-1 text-xs font-bold text-blue-600">PLAYER 1</span>
+              <span className="mt-1 text-[10px] font-black text-blue-600 uppercase">
+                {roomData?.players?.find(p => p.role === 'X')?.username || 'Player 1'}
+              </span>
             </div>
             <div className="h-0.5 flex-grow bg-gray-100 mx-4"></div>
             <div className={`flex flex-col items-center transition-all ${turn === 'O' ? 'scale-110' : 'opacity-40'}`}>
               <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center text-2xl font-black text-red-600 border-2 border-red-600">O</div>
-              <span className="mt-1 text-xs font-bold text-red-600">PLAYER 2</span>
+              <span className="mt-1 text-[10px] font-black text-red-600 uppercase">
+                {roomData?.players?.find(p => p.role === 'O')?.username || 'Player 2'}
+              </span>
             </div>
           </div>
 
